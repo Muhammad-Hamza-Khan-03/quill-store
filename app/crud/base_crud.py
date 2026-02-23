@@ -43,9 +43,9 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
             update_data = obj_in
         else:
             update_data = obj_in.model_dump(exclude_unset=True)
-        
+
         update_data["updated_at"] = datetime.utcnow()
-        
+
         await self.collection.update_one(
             {"_id": ObjectId(db_obj.id)}, {"$set": update_data}
         )

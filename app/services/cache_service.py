@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any, Optional
 from redis.asyncio import Redis
 from app.core.cache import cache
-from app.core.config import settings
+
 
 class CacheService:
     def __init__(self, redis_client: Redis):
@@ -17,8 +17,10 @@ class CacheService:
         def custom_serializer(obj):
             if isinstance(obj, datetime):
                 return obj.isoformat()
-            raise TypeError(f"Object of type {obj.__class__.__name__} is not JSON serializable")
-            
+            raise TypeError(
+                f"Object of type {obj.__class__.__name__} is not JSON serializable"
+            )
+
         await self.redis.set(key, json.dumps(value, default=custom_serializer), ex=ttl)
 
     async def delete(self, key: str):
@@ -39,6 +41,7 @@ class CacheService:
         sorted_params = sorted(params.items())
         params_str = ":".join([f"{k}={v}" for k, v in sorted_params if v is not None])
         return f"{prefix}:list:{params_str}"
+
 
 def get_cache_service():
     return CacheService(cache.redis_client)

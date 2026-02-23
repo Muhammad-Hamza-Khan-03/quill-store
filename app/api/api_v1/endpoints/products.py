@@ -1,10 +1,11 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.deps import get_product_service
 from app.services.product_service import ProductService
 from app.models.product import Product, ProductStatus
 
 router = APIRouter()
+
 
 @router.get("/", response_model=Dict[str, Any])
 async def list_products(
@@ -19,7 +20,7 @@ async def list_products(
     color: Optional[str] = None,
     search: Optional[str] = None,
     sort_by: str = Query("created_at", pattern="^(created_at|price|rating)$"),
-    sort_order: int = Query(-1, ge=-1, le=1)
+    sort_order: int = Query(-1, ge=-1, le=1),
 ):
     products, total = await service.list_products(
         skip=skip,
@@ -32,19 +33,19 @@ async def list_products(
         color=color,
         search_query=search,
         sort_by=sort_by,
-        sort_order=sort_order
+        sort_order=sort_order,
     )
     return {
         "items": products,
         "total": total,
         "page": (skip // limit) + 1,
-        "pages": (total + limit - 1) // limit
+        "pages": (total + limit - 1) // limit,
     }
+
 
 @router.get("/{slug_or_id}", response_model=Product)
 async def get_product(
-    slug_or_id: str,
-    service: ProductService = Depends(get_product_service)
+    slug_or_id: str, service: ProductService = Depends(get_product_service)
 ):
     product = await service.get_product(slug_or_id)
     if not product or product.status != ProductStatus.ACTIVE or product.is_deleted:

@@ -1,19 +1,18 @@
-import os
 from typing import List, Optional, Union
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     PROJECT_NAME: str = "Quill Ecommerce API"
-    
+
     # MONGODB
     MONGODB_URL: str = "mongodb://localhost:27017"
     MONGODB_DB_NAME: str = "quill_ecommerce"
     MONGODB_USERNAME: Optional[str] = None
     MONGODB_PASSWORD: Optional[str] = None
-    
+
     # SCRAPER DB
     SCRAPER_MONGODB_URL: Optional[str] = None
     SCRAPER_DB_NAME: str = "shawl_scraper"
@@ -24,7 +23,7 @@ class Settings(BaseSettings):
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0
     REDIS_URL: Optional[str] = None
-    
+
     # SMTP
     SMTP_HOST: Optional[str] = None
     SMTP_PORT: int = 587
@@ -60,11 +59,12 @@ class Settings(BaseSettings):
             return [i.strip() for i in v.split(",")]
         elif isinstance(v, str) and v.startswith("["):
             import json
+
             return json.loads(v)
         return v
 
     SECRET_KEY: str = "supersecretkey"
-    
+
     model_config = SettingsConfigDict(
         env_file=".env", case_sensitive=True, extra="ignore"
     )
@@ -72,13 +72,12 @@ class Settings(BaseSettings):
     # Scraper settings
     LLM_MODEL: str = "gpt-4o-mini"
     OPENAI_API_KEY: Optional[str] = None
-    
+
     BASE_URL: str = None
     CSS_SELECTOR: str = "[class^='listing_right_section']"
     MAX_PAGES: int = 3
-    
-    SCRAPER_INSTRUCTIONS: str = (
-        "Extract product information from the page. Rules: - title: exact product name - description: full descriptive marketing text - image_urls: all product image URLs (absolute) - category: 'shawl' or 'stole' only - color: primary color name - material, sizing, weight, origin: extract if explicitly stated - Do NOT infer values - Return an array of products"
-    )
+
+    SCRAPER_INSTRUCTIONS: str = "Extract product information from the page. Rules: - title: exact product name - description: full descriptive marketing text - image_urls: all product image URLs (absolute) - category: 'shawl' or 'stole' only - color: primary color name - material, sizing, weight, origin: extract if explicitly stated - Do NOT infer values - Return an array of products"
+
 
 settings = Settings()

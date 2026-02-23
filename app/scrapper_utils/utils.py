@@ -1,9 +1,10 @@
-import csv
 import pandas as pd
 from pydantic import BaseModel
 
+
 def is_duplicated(record: str, seen_names: set) -> bool:
     return record in seen_names
+
 
 def save_data_to_csv(records: list, data_struct: BaseModel, filename: str):
     if not records:
@@ -21,7 +22,9 @@ def save_data_to_csv(records: list, data_struct: BaseModel, filename: str):
     new_df = pd.DataFrame(records)
 
     # Merge / update
-    df = pd.concat([df, new_df], ignore_index=True).drop_duplicates(subset=["url"], keep="last")
+    df = pd.concat([df, new_df], ignore_index=True).drop_duplicates(
+        subset=["url"], keep="last"
+    )
 
     # Save
     df.to_csv(filename, index=False)
