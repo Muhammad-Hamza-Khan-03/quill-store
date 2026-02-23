@@ -12,6 +12,8 @@ pytz
 pymongo[srv]
 cloudinary
 python-multipart
-Crawl4AI==0.4.247
+Crawl4AI
 python-dotenv==1.0.1
 pydantic==2.10.6
+tenacity
+playwright

@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
-    ADMIN_EMAIL: str = "hamzakhan102003@gmail.com"
+    ADMIN_EMAIL: str
 
     # CLOUDINARY
     CLOUDINARY_CLOUD_NAME: Optional[str] = None
@@ -51,16 +51,17 @@ class Settings(BaseSettings):
         return f"redis://{data.get('REDIS_HOST')}:{data.get('REDIS_PORT')}/{data.get('REDIS_DB')}"
 
     # BACKEND_CORS_ORIGINS is a JSON-formatted list of strings
-    BACKEND_CORS_ORIGINS: List[AnyHttpUrl] = []
+    BACKEND_CORS_ORIGINS: List[str] = []
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> Union[List[str], str]:
         if isinstance(v, str) and not v.startswith("["):
             return [i.strip() for i in v.split(",")]
-        elif isinstance(v, (list, str)):
-            return v
-        raise ValueError(v)
+        elif isinstance(v, str) and v.startswith("["):
+            import json
+            return json.loads(v)
+        return v
 
     SECRET_KEY: str = "supersecretkey"
     
@@ -72,7 +73,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "gpt-4o-mini"
     OPENAI_API_KEY: Optional[str] = None
     
-    BASE_URL: str = "https://scarvesaustralia.com.au/collections/pure-cashmere-shawls?page={page_number}"
+    BASE_URL: str = None
     CSS_SELECTOR: str = "[class^='listing_right_section']"
     MAX_PAGES: int = 3
     

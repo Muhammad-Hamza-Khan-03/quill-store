@@ -1,3 +1,7 @@
+---
+description: 
+---
+
 # API Documentation - CURL Commands
 
 ## Public Products API
@@ -296,6 +300,11 @@ curl -X GET "http://localhost:8000/api/v1/admin/scraped-products?skip=0&limit=10
 }
 ```
 *Note: This route maps raw scraped data to the main Product schema format, pre-filling defaults like gender and looking up category IDs.*
+
+### Review Scraped Data:
+bash
+curl -X GET "http://localhost:8000/api/v1/admin/scraped-products" \
+     -H "x-admin-key: admin-secret-key"
 
 
 ## Reviews API

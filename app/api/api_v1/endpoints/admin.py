@@ -5,7 +5,8 @@ from app.api.deps import get_product_service, get_category_crud
 from app.services.product_service import ProductService
 from app.crud.category_crud import CRUDCategory
 from app.models.product import Product, ProductCreate, ProductUpdate, ProductStatus
-from app.models.category import Category, CategoryCreate
+from app.models.category import Category, CategoryCreate, CategoryUpdate
+from app.services.cloudinary_service import cloudinary_service
 
 from app.api.admin_deps import get_current_admin
 from app.scrapper_utils.index import main as run_scraper
@@ -42,9 +43,11 @@ async def create_product(
         raise HTTPException(status_code=400, detail=f"Invalid product data format: {str(e)}")
 
     # Create product
-    product = await service.create_product(product_in)
-    
-    # Process background uploads if files are provided
+    import pymongo.errors
+    try:
+        product = await service.create_product(product_in)
+    except pymongo.errors.DuplicateKeyError:
+        raise HTTPException(status_code=400, detail="A product with this slug already exists. Please choose a different name.")
     if files:
         image_tasks = []
         file_idx = 0
@@ -156,9 +159,74 @@ async def list_products_admin(
 async def create_category(
     *,
     crud: CRUDCategory = Depends(get_category_crud),
-    category_in: CategoryCreate
+    name: str = Form(...),
+    slug: str = Form(...),
+    description: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None)
 ):
+    category_in = CategoryCreate(name=name, slug=slug, description=description)
+    
+    if file:
+        content = await file.read()
+        upload_result = await cloudinary_service.upload_image(content, folder="quill/categories")
+        if upload_result:
+            category_in.image_url = upload_result["url"]
+            category_in.image_public_id = upload_result["public_id"]
+        else:
+             raise HTTPException(status_code=500, detail="Image upload failed")
+            
     return await crud.create(obj_in=category_in)
+
+@router.put("/categories/{category_id}", response_model=Category)
+async def update_category(
+    *,
+    category_id: str,
+    crud: CRUDCategory = Depends(get_category_crud),
+    name: Optional[str] = Form(None),
+    slug: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None)
+):
+    category = await crud.get(id=category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+
+    update_data = {}
+    if name is not None: update_data["name"] = name
+    if slug is not None: update_data["slug"] = slug
+    if description is not None: update_data["description"] = description
+    
+    if file:
+        # Delete old image if exists
+        if category.image_public_id:
+            await cloudinary_service.delete_image(category.image_public_id)
+            
+        content = await file.read()
+        upload_result = await cloudinary_service.upload_image(content, folder="quill/categories")
+        if upload_result:
+            update_data["image_url"] = upload_result["url"]
+            update_data["image_public_id"] = upload_result["public_id"]
+        else:
+             raise HTTPException(status_code=500, detail="Image upload failed")
+            
+    category_update = CategoryUpdate(**update_data)
+    return await crud.update(db_obj=category, obj_in=category_update)
+
+@router.delete("/categories/{category_id}")
+async def delete_category(
+    *,
+    category_id: str,
+    crud: CRUDCategory = Depends(get_category_crud)
+):
+    category = await crud.get(id=category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+        
+    if category.image_public_id:
+        await cloudinary_service.delete_image(category.image_public_id)
+        
+    await crud.remove(id=category_id)
+    return {"status": "success", "message": "Category deleted"}
 
 @router.get("/categories", response_model=List[Category])
 async def list_categories(
@@ -251,7 +319,7 @@ async def get_scraped_products(
             "category": category_data,
             "type": category_name,
             "item_number": current_total + skip + i + 1, # Sequential
-            "price": {"amount": float(item.get("price", 0)), "currency": "PKR"},
+            "price": {"amount": float(item.get("price") or 0), "currency": "PKR"},
             "variations": variations,
             "description": item.get("description", ""),
             "material": item.get("material", "Pure Cashmere Wool"), # Fallback to sample if missing
@@ -261,10 +329,11 @@ async def get_scraped_products(
             "origin": item.get("origin", "Pakistan")
         })
 
+    total_scraped = await scraper_collection.count_documents({})
     scraper_client.close()
     return {
         "items": mapped_products,
         "count": len(mapped_products),
-        "total_scraped": await scraper_collection.count_documents({})
+        "total_scraped": total_scraped
     }
 

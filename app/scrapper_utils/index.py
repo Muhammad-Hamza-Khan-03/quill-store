@@ -2,7 +2,6 @@ import asyncio
 import logging
 import random
 import os
-import csv
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -42,7 +41,6 @@ logger = logging.getLogger("shopify-scraper")
 MONGODB_URI = settings.SCRAPER_MONGODB_URL or settings.MONGODB_URL
 DB_NAME = settings.SCRAPER_DB_NAME
 COLLECTION_NAME = settings.SCRAPER_COLLECTION_NAME
-CSV_PATH = os.path.join(os.path.dirname(__file__), "Product_data.csv")
 
 if not MONGODB_URI:
     raise ValueError("MONGODB_URI is not set.")
@@ -59,46 +57,17 @@ async def ensure_indexes():
     except PyMongoError as e:
         logger.warning(f"Index creation issue: {e}")
 
-def get_existing_csv_urls() -> set:
+async def get_existing_db_urls() -> set:
     urls = set()
-    if os.path.exists(CSV_PATH):
-        try:
-            with open(CSV_PATH, mode='r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    if row.get('url'):
-                        urls.add(row['url'])
-        except Exception as e:
-            logger.error(f"Error reading CSV: {e}")
-    return urls
-
-def update_csv(product: Dict[str, Any]):
-    file_exists = os.path.exists(CSV_PATH)
-    fieldnames = ['url', 'title', 'description', 'image_urls', 'category', 'color', 'material', 'sizing', 'weight', 'origin', 'price']
-    
     try:
-        with open(CSV_PATH, mode='a', encoding='utf-8', newline='') as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            if not file_exists:
-                writer.writeheader()
-            
-            # Match CSV fields
-            row = {
-                'url': product.get('url'),
-                'title': product.get('title'),
-                'description': product.get('description'),
-                'image_urls': "|".join(product.get('image_list', [])),
-                'category': product.get('category'),
-                'color': product.get('color'),
-                'material': product.get('material'),
-                'sizing': product.get('sizing'),
-                'weight': product.get('weight'),
-                'origin': product.get('origin'),
-                'price': product.get('price')
-            }
-            writer.writerow(row)
+        # Only fetch the 'url' field to keep it lightweight
+        cursor = collection.find({}, {"url": 1, "_id": 0})
+        async for doc in cursor:
+            if doc.get('url'):
+                urls.add(doc['url'])
     except Exception as e:
-        logger.error(f"Error updating CSV: {e}")
+        logger.error(f"Error fetching existing URLs from DB: {e}")
+    return urls
 
 def notify_admin(count: int, products: List[Dict[str, Any]]):
     if not settings.SMTP_HOST or not settings.SMTP_USER:
@@ -116,7 +85,7 @@ def notify_admin(count: int, products: List[Dict[str, Any]]):
         for i, p in enumerate(products, 1):
             body += f"{i}. {p.get('title')} - {p.get('url')}\n"
         
-        body += "\nAll data has been updated in the database and CSV file."
+        body += "\nAll data has been updated in the database."
         msg.attach(MIMEText(body, 'plain'))
 
         server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT)
@@ -226,9 +195,6 @@ async def process_single_product(
             logger.info(f"[INSERT] New product → {filtered.get('title', '???')}  ({source_url})")
         else:
             logger.info(f"[UPDATE] Updated product → {filtered.get('title', '???')}  ({source_url})")
-        
-        # Also update CSV
-        update_csv(filtered)
 
     except PyMongoError as e:
         logger.error(f"MongoDB error while saving {source_url}: {e}")
@@ -237,10 +203,14 @@ async def process_single_product(
     return filtered
 
 async def crawl_shopify_products():
+    if not settings.BASE_URL:
+        logger.error("BASE_URL is not set in settings. Skipping crawl.")
+        return
+
     await ensure_indexes()
     
-    existing_urls = get_existing_csv_urls()
-    logger.info(f"Loaded {len(existing_urls)} existing URLs from CSV")
+    existing_urls = await get_existing_db_urls()
+    logger.info(f"Loaded {len(existing_urls)} existing URLs from MongoDB")
 
     browser_config = get_browser_config()
     llm_strategy = get_llm_strategy(

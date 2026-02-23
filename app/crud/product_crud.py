@@ -1,6 +1,7 @@
 from typing import Any, Dict, List, Optional, Tuple
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorCollection
+from pymongo.errors import OperationFailure
 from app.crud.base_crud import CRUDBase
 from app.models.product import Product, ProductCreate, ProductUpdate, ProductStatus
 
@@ -89,11 +90,25 @@ class CRUDProduct(CRUDBase[Product, ProductCreate, ProductUpdate]):
         return result.modified_count > 0
 
     async def create_indexes(self):
-        # Create text index for search
-        await self.collection.create_index(
-            [("name", "text"), ("description", "text"), ("material", "text")], 
-            name="product_text_search"
-        )
+        try:
+            # Create text index for search
+            await self.collection.create_index(
+                [("name", "text"), ("description", "text"), ("material", "text")], 
+                name="product_text_search"
+            )
+        except OperationFailure as e:
+            # Code 85: IndexOptionsConflict, Code 86: IndexKeyConfigsConflict
+            if e.code in (85, 86):
+                await self.collection.drop_index("product_text_search")
+                await self.collection.create_index(
+                    [("name", "text"), ("description", "text"), ("material", "text")], 
+                    name="product_text_search"
+                )
+            else:
+                raise e
+        except Exception as e:
+            raise e
+        
         # Create unique index for slug
         await self.collection.create_index("slug", unique=True)
         # Create index for price sorting

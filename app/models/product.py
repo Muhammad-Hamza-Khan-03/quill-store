@@ -41,9 +41,9 @@ class ProductBase(CoreModel):
     price: Price
     variations: List[Variation]
     description: str
-    material: str
-    sizing: str
-    weight: str
+    material: Optional[str] = None
+    sizing: Optional[str] = None
+    weight: Optional[str] = None
     status: ProductStatus = ProductStatus.DRAFT
 
 class ProductCreate(ProductBase):

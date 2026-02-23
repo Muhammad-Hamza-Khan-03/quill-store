@@ -7,9 +7,13 @@ from crawl4ai import (
     BrowserConfig,
     CacheMode,
     CrawlerRunConfig,
-    LLMConfig,
     LLMExtractionStrategy,
 )
+try:
+    from crawl4ai import LLMConfig
+except ImportError:
+    from crawl4ai.extraction_strategy import LLMConfig
+
 from app.core.config import settings
 from urllib.parse import urljoin, urlparse
 import re
