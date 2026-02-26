@@ -11,6 +11,7 @@ from fastapi import (
     UploadFile,
     BackgroundTasks,
 )
+from pydantic import BaseModel
 from app.api.deps import get_product_service, get_category_crud
 from app.services.product_service import ProductService
 from app.crud.category_crud import CRUDCategory
@@ -24,7 +25,27 @@ from app.core.config import settings
 from motor.motor_asyncio import AsyncIOMotorClient
 import re
 
-router = APIRouter(dependencies=[Depends(get_current_admin)])
+router = APIRouter()
+
+
+class VerifyKeyRequest(BaseModel):
+    key: str
+
+
+class VerifyKeyResponse(BaseModel):
+    valid: bool
+    message: str
+
+
+@router.post("/verify-key", response_model=VerifyKeyResponse)
+async def verify_admin_key(request: VerifyKeyRequest):
+    """
+    Public endpoint to verify the admin access key.
+    """
+    if request.key == settings.X_ADMIN_KEY:
+        return VerifyKeyResponse(valid=True, message="Valid admin key")
+    return VerifyKeyResponse(valid=False, message="Invalid admin key")
+
 
 # Scraper Management
 
